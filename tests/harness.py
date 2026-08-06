@@ -2,8 +2,10 @@
 """Drives dock-changes.sh inside a real pty and snapshots the rendered screen."""
 import codecs, fcntl, os, pty, re, select, signal, struct, sys, termios, time
 
-SCRIPT = "/Users/alexandrejoly/.config/cmux/dock-changes.sh"
 HERE = os.path.dirname(os.path.abspath(__file__))
+# The script under test is the one in this checkout; argv[1] overrides it so the
+# harness can also be pointed at a deployed copy.
+SCRIPT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(HERE), "dock-changes.sh")
 FAKE_CMUX = os.path.join(HERE, "fake-cmux")
 CMUX_LOG = os.path.join(HERE, "cmux.log")
 
