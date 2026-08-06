@@ -14,16 +14,14 @@ section, status letters down the right edge, deletions struck through. `⏎` on
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/AlexDemzz/cmux-changes/main/install.sh | bash
+cmux-changes dock
 ```
 
-It puts `cmux-changes` on your PATH, then asks before touching anything else:
+The first line puts `cmux-changes` on your PATH. The second adds the control to
+`~/.config/cmux/dock.json`, backing that file up first and leaving your other
+controls alone. Run it again after moving things and it just repoints itself.
 
-```
-Add the Changes control to /Users/you/.config/cmux/dock.json now? [y/N]
-```
-
-Answer `y` and it backs that file up and registers the control. Answer anything
-else and it prints the control for you to paste yourself:
+Prefer to edit `dock.json` yourself? The control is:
 
 ```json
 {
@@ -157,9 +155,8 @@ Pass a path as `argv[1]` to run any of them against a copy elsewhere on disk.
 cmux-changes uninstall
 ```
 
-One thing it will not do for you: drop the `Changes` control from
-`~/.config/cmux/dock.json`. cmux owns that file, so you edit it — then reload the
-Dock.
+Removes the command, its config and its control in `~/.config/cmux/dock.json`.
+Reload the Dock afterwards.
 
 ## License
 

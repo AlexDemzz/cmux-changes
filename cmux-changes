@@ -1,10 +1,11 @@
 #!/bin/bash
-# Companion CLI for the cmux "Changes" Dock control: pick the editor `e` opens,
-# and pull the checkout the Dock control runs from.
+# Companion CLI for the cmux "Changes" Dock control: register it in the Dock,
+# pick the editor `e` opens, and pull the checkout the control runs from.
 
 set -u
 
 conf=${XDG_CONFIG_HOME:-$HOME/.config}/cmux-changes/config
+dock_json=$HOME/.config/cmux/dock.json
 
 # $0 is usually the ~/.local/bin symlink; walk it back to the checkout so
 # `update` pulls the tree the Dock control actually runs.
@@ -65,6 +66,70 @@ set_editor() {
   echo 'reload the cmux Dock config to restart the panel'
 }
 
+# Splicing JSON with sed is how you corrupt someone's whole Dock. python3 either
+# parses the file or refuses it, and only rewrites it when something changed.
+dock_edit() {
+  command -v python3 >/dev/null 2>&1 || die "python3 is needed to edit $dock_json"
+  mkdir -p "${dock_json%/*}" || die "cannot create ${dock_json%/*}"
+  python3 - "$1" "$dock_json" "$repo/dock-changes.sh" \
+    "$dock_json.$(date +%Y%m%d-%H%M%S).bak" <<'PY'
+import json, os, shutil, sys
+
+mode, path, command, backup = sys.argv[1:5]
+
+try:
+    with open(path) as f:
+        config = json.load(f)
+except FileNotFoundError:
+    config = {}
+except ValueError:
+    sys.exit("cmux-changes: %s is not valid JSON - leaving it alone" % path)
+
+if not isinstance(config, dict):
+    sys.exit("cmux-changes: %s is not a JSON object - leaving it alone" % path)
+
+controls = config.setdefault("controls", [])
+if not isinstance(controls, list):
+    sys.exit('cmux-changes: "controls" in %s is not a list - leaving it alone' % path)
+
+def ours(control):
+    return isinstance(control, dict) and \
+        str(control.get("command", "")).endswith("dock-changes.sh")
+
+if mode == "add":
+    for control in controls:
+        if not ours(control):
+            continue
+        if control["command"] == command:
+            print("already registered in %s" % path)
+            raise SystemExit
+        control["command"] = command      # repoint it, keep the id and title you chose
+        done = "repointed the Changes control at %s" % command
+        break
+    else:
+        controls.append(
+            {"id": "changes", "title": "Changes", "command": command, "height": 500})
+        done = "added the Changes control to %s" % path
+else:
+    kept = [c for c in controls if not ours(c)]
+    if len(kept) == len(controls):
+        print("no Changes control in %s" % path)
+        raise SystemExit
+    config["controls"] = kept
+    done = "removed the Changes control from %s" % path
+
+if os.path.exists(path):
+    shutil.copyfile(path, backup)
+    print("backed up %s" % backup)
+
+with open(path, "w") as f:
+    json.dump(config, f, indent=2)
+    f.write("\n")
+print(done)
+print("reload the cmux Dock config to pick it up")
+PY
+}
+
 update() {
   [ -d "$repo/.git" ] || die "$repo is not a git checkout"
   [ -z "$(git -C "$repo" status --porcelain)" ] \
@@ -89,19 +154,18 @@ uninstall() {
     echo "kept your clone at $repo"
   fi
 
-  echo
-  echo 'One thing left, in ~/.config/cmux/dock.json: drop the "Changes" control,'
-  echo 'then reload the Dock.'
+  dock_edit remove || true
 }
 
 usage() {
   cat <<EOF
 usage: cmux-changes <command>
 
+  dock              register the control in $dock_json
   editor            show how the IDE for the \`e\` key resolves
   editor <command>  set it, e.g. cmux-changes editor code
   update            git pull $repo
-  uninstall         remove the symlink and the config
+  uninstall         undo all of the above
   help              this
 
 Resolution order: \$CMUX_DOCK_IDE, then ide= in $conf,
@@ -110,6 +174,7 @@ EOF
 }
 
 case ${1:-help} in
+  dock) dock_edit add ;;
   editor) shift; if [ $# -gt 0 ]; then set_editor "$1"; else show_editor; fi ;;
   update) update ;;
   uninstall) uninstall ;;
