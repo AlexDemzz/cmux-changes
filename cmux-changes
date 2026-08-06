@@ -73,6 +73,22 @@ update() {
   echo 'reload the cmux Dock config to restart the panel'
 }
 
+# The checkout is left behind on purpose: it may be a clone you work in, and a
+# script cannot safely delete the file it is being read from.
+uninstall() {
+  local link=$HOME/.local/bin/cmux-changes dir=${conf%/*}
+  if [ -L "$link" ]; then rm -f "$link" && echo "removed $link"
+  else echo "no symlink at $link"; fi
+  if [ -d "$dir" ]; then rm -rf "$dir" && echo "removed $dir"
+  else echo "no config at $dir"; fi
+  cat <<EOF
+
+Left alone, remove them yourself if you want them gone:
+  the checkout   rm -rf $repo
+  the control    drop "Changes" from ~/.config/cmux/dock.json, reload the Dock
+EOF
+}
+
 usage() {
   cat <<EOF
 usage: cmux-changes <command>
@@ -80,6 +96,7 @@ usage: cmux-changes <command>
   editor            show how the IDE for the \`e\` key resolves
   editor <command>  set it, e.g. cmux-changes editor code
   update            git pull $repo
+  uninstall         remove the symlink and the config
   help              this
 
 Resolution order: \$CMUX_DOCK_IDE, then ide= in $conf,
@@ -90,6 +107,7 @@ EOF
 case ${1:-help} in
   editor) shift; if [ $# -gt 0 ]; then set_editor "$1"; else show_editor; fi ;;
   update) update ;;
+  uninstall) uninstall ;;
   help|-h|--help) usage ;;
   *) usage >&2; die "unknown command: $1" ;;
 esac

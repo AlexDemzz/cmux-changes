@@ -157,8 +157,15 @@ checkout.
 ## Uninstall
 
 ```bash
-rm ~/.local/bin/cmux-changes
-rm -rf ~/.local/share/cmux-changes ~/.config/cmux-changes
+cmux-changes uninstall
+```
+
+Removes the `~/.local/bin` symlink and `~/.config/cmux-changes`, then prints what
+it left behind. It does not delete the checkout — that may be a clone you work in,
+and a script cannot safely delete the file it is being read from:
+
+```bash
+rm -rf ~/.local/share/cmux-changes
 ```
 
 Then drop the control from `~/.config/cmux/dock.json` and reload the Dock.
