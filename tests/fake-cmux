@@ -1,0 +1,5 @@
+#!/bin/bash
+# Stand-in for the cmux CLI: logs the call, swallows stdin, prints nothing.
+printf '%s\n' "$*" >> "${CMUX_LOG:-/dev/null}"
+[ "$1" = diff ] && cat >/dev/null
+exit 0
