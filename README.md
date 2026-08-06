@@ -16,8 +16,14 @@ section, status letters down the right edge, deletions struck through. `⏎` on
 curl -fsSL https://raw.githubusercontent.com/AlexDemzz/cmux-changes/main/install.sh | bash
 ```
 
-It symlinks `cmux-changes` into `~/.local/bin` and prints the control to add to
-`~/.config/cmux/dock.json`. It does not edit that file for you:
+It puts `cmux-changes` on your PATH, then asks before touching anything else:
+
+```
+Add the Changes control to /Users/you/.config/cmux/dock.json now? [y/N]
+```
+
+Answer `y` and it backs that file up and registers the control. Answer anything
+else and it prints the control for you to paste yourself:
 
 ```json
 {
@@ -142,7 +148,7 @@ Pass a path as `argv[1]` to run any of them against a copy elsewhere on disk.
 - cmux
 - bash 3.2 or newer — macOS' `/bin/bash` is enough
 - git, perl
-- python3, for the tests only
+- python3, for the tests and for the installer's `dock.json` edit
 - a Nerd Font, for the file-type glyphs
 
 ## Uninstall
