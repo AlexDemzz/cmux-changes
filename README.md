@@ -16,16 +16,8 @@ section, status letters down the right edge, deletions struck through. `⏎` on
 curl -fsSL https://raw.githubusercontent.com/AlexDemzz/cmux-changes/main/install.sh | bash
 ```
 
-Or from a clone, if you want to hack on it:
-
-```bash
-git clone https://github.com/AlexDemzz/cmux-changes.git
-cd cmux-changes
-./install.sh
-```
-
-Either way it symlinks `cmux-changes` into `~/.local/bin` and prints the control to
-add to `~/.config/cmux/dock.json`. It does not edit that file for you:
+It symlinks `cmux-changes` into `~/.local/bin` and prints the control to add to
+`~/.config/cmux/dock.json`. It does not edit that file for you:
 
 ```json
 {
@@ -101,9 +93,9 @@ with a dot.
 cmux-changes update
 ```
 
-`git pull --ff-only` in the checkout the control runs from, found by walking the
-`~/.local/bin` symlink back. It refuses on a dirty tree rather than stashing
-behind your back. Reload the Dock afterwards.
+Pulls the latest version in place. If you have edited the files yourself it stops
+and says so, rather than stashing your work behind your back. Reload the Dock
+afterwards.
 
 ## How it works
 
@@ -143,8 +135,7 @@ cd tests && python3 t3_click.py
 | `t5_states.py` | the three upstream states, empty states |
 | `t6_actions.py` | stage, discard, list-goes-empty. Mutates `repos/noup`, restores it |
 
-Pass a path as `argv[1]` to run any of them against a deployed copy instead of the
-checkout.
+Pass a path as `argv[1]` to run any of them against a copy elsewhere on disk.
 
 ## Requirements
 
