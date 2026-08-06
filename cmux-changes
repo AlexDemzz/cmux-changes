@@ -1,0 +1,95 @@
+#!/bin/bash
+# Companion CLI for the cmux "Changes" Dock control: pick the editor `e` opens,
+# and pull the checkout the Dock control runs from.
+
+set -u
+
+conf=${XDG_CONFIG_HOME:-$HOME/.config}/cmux-changes/config
+
+# $0 is usually the ~/.local/bin symlink; walk it back to the checkout so
+# `update` pulls the tree the Dock control actually runs.
+self=$0
+case $self in */*) ;; *) self=./$self ;; esac
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case $link in
+    /*) self=$link ;;
+    *)  self=${self%/*}/$link ;;
+  esac
+done
+repo=$(cd "${self%/*}" && pwd)
+
+die() { echo "cmux-changes: $1" >&2; exit 1; }
+
+conf_value() { [ -r "$conf" ] && sed -n 's/^ide=//p' "$conf" | tail -1; }
+
+# Mirrors dock-changes.sh's resolution; keep the two in step.
+detect_ide() {
+  local c
+  for c in cursor code; do
+    command -v "$c" >/dev/null 2>&1 && { echo "$c"; return; }
+  done
+}
+
+rung() {
+  if [ "$1" = "$win" ]; then printf '  %-14s %-12s <- in use\n' "$2" "$3"
+  else printf '  %-14s %s\n' "$2" "${3:--}"; fi
+}
+
+show_editor() {
+  local env_v=${CMUX_DOCK_IDE:-} conf_v det
+  conf_v=$(conf_value)
+  det=$(detect_ide)
+  win=none
+  [ -n "$det" ] && win=detected
+  [ -n "$conf_v" ] && win=config
+  [ -n "$env_v" ] && win=env
+  rung env      CMUX_DOCK_IDE "$env_v"
+  rung config   'config ide='  "$conf_v"
+  rung detected installed     "$det"
+  echo
+  echo "config file: $conf"
+  [ "$win" = none ] && echo 'nothing resolves - set one with: cmux-changes editor <command>'
+  return 0
+}
+
+set_editor() {
+  local v=$1 tmp=$conf.tmp
+  mkdir -p "${conf%/*}" || die "cannot create ${conf%/*}"
+  : >"$tmp"
+  [ -f "$conf" ] && grep -v '^ide=' "$conf" >>"$tmp"
+  printf 'ide=%s\n' "$v" >>"$tmp"
+  mv "$tmp" "$conf" || die "cannot write $conf"
+  command -v "$v" >/dev/null 2>&1 || echo "warning: $v is not on PATH"
+  echo "ide=$v -> $conf"
+  echo 'reload the cmux Dock config to restart the panel'
+}
+
+update() {
+  [ -d "$repo/.git" ] || die "$repo is not a git checkout"
+  [ -z "$(git -C "$repo" status --porcelain)" ] \
+    || die "$repo has local changes - commit or stash them first"
+  git -C "$repo" pull --ff-only || exit 1
+  echo 'reload the cmux Dock config to restart the panel'
+}
+
+usage() {
+  cat <<EOF
+usage: cmux-changes <command>
+
+  editor            show how the IDE for the \`e\` key resolves
+  editor <command>  set it, e.g. cmux-changes editor code
+  update            git pull $repo
+  help              this
+
+Resolution order: \$CMUX_DOCK_IDE, then ide= in $conf,
+then the first of cursor / code found on PATH.
+EOF
+}
+
+case ${1:-help} in
+  editor) shift; if [ $# -gt 0 ]; then set_editor "$1"; else show_editor; fi ;;
+  update) update ;;
+  help|-h|--help) usage ;;
+  *) usage >&2; die "unknown command: $1" ;;
+esac
