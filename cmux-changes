@@ -73,20 +73,25 @@ update() {
   echo 'reload the cmux Dock config to restart the panel'
 }
 
-# The checkout is left behind on purpose: it may be a clone you work in, and a
-# script cannot safely delete the file it is being read from.
 uninstall() {
   local link=$HOME/.local/bin/cmux-changes dir=${conf%/*}
-  if [ -L "$link" ]; then rm -f "$link" && echo "removed $link"
-  else echo "no symlink at $link"; fi
-  if [ -d "$dir" ]; then rm -rf "$dir" && echo "removed $dir"
-  else echo "no config at $dir"; fi
-  cat <<EOF
+  local installed=${CMUX_CHANGES_DIR:-$HOME/.local/share/cmux-changes}
 
-Left alone, remove them yourself if you want them gone:
-  the checkout   rm -rf $repo
-  the control    drop "Changes" from ~/.config/cmux/dock.json, reload the Dock
-EOF
+  [ ! -L "$link" ] || { rm -f "$link" && echo "removed $link"; }
+  [ ! -d "$dir" ] || { rm -rf "$dir" && echo "removed $dir"; }
+
+  # Deleting the checkout deletes this very script, which is safe: the kernel
+  # keeps the inode alive until bash closes it. Only the copy install.sh made
+  # goes; a clone you cloned yourself is yours.
+  if [ "$repo" = "$installed" ] && [ -f "$repo/dock-changes.sh" ]; then
+    rm -rf "$repo" && echo "removed $repo"
+  else
+    echo "kept your clone at $repo"
+  fi
+
+  echo
+  echo 'One thing left, in ~/.config/cmux/dock.json: drop the "Changes" control,'
+  echo 'then reload the Dock.'
 }
 
 usage() {

@@ -160,15 +160,12 @@ checkout.
 cmux-changes uninstall
 ```
 
-Removes the `~/.local/bin` symlink and `~/.config/cmux-changes`, then prints what
-it left behind. It does not delete the checkout — that may be a clone you work in,
-and a script cannot safely delete the file it is being read from:
+Removes the command, its config, and the copy the installer made. If you cloned
+the repo yourself, your clone is left where it is.
 
-```bash
-rm -rf ~/.local/share/cmux-changes
-```
-
-Then drop the control from `~/.config/cmux/dock.json` and reload the Dock.
+One thing it will not do for you: drop the `Changes` control from
+`~/.config/cmux/dock.json`. cmux owns that file, so you edit it — then reload the
+Dock.
 
 ## License
 
