@@ -160,9 +160,6 @@ checkout.
 cmux-changes uninstall
 ```
 
-Removes the command, its config, and the copy the installer made. If you cloned
-the repo yourself, your clone is left where it is.
-
 One thing it will not do for you: drop the `Changes` control from
 `~/.config/cmux/dock.json`. cmux owns that file, so you edit it — then reload the
 Dock.
