@@ -1,3 +1,4 @@
 *.bak
 tests/repos/
 tests/cmux.log
+__pycache__/
