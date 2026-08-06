@@ -1,22 +1,32 @@
 #!/bin/bash
-# cmux Dock control: Cursor-style list of staged / unstaged changes for the git
+# cmux Dock control: an IDE-style list of staged / unstaged changes for the git
 # worktree of the selected workspace. Enter opens the file diff in cmux's diff
 # viewer. Follows workspace selection, like dock-git.sh did for gitui.
 #
 # Keys: up/down or k/j move, Enter diff (or fold on a section header), e open in
-#       Cursor, left / right / Tab switch tab, space stage-unstage, x discard,
-#       r reload, q quit. Mouse: click selects, double-click opens, one click on
-#       a section header folds it, one click on a tab label switches tab.
+#       the configured IDE, left / right / Tab switch tab, space stage-unstage,
+#       x discard, r reload, q quit. Mouse: click selects, double-click opens,
+#       one click on a section header folds it, one click on a tab label
+#       switches tab.
 
 set -u
 
 ICONS=1                                   # 0 replaces the Nerd Font glyphs by a dot
 DBL_MS=400                                # double-click window, matching macOS' default
 cmux_bin=${CMUX_BUNDLED_CLI_PATH:-cmux}
-# A Dock control is not started from a login shell, so /usr/local/bin (where
-# Cursor symlinks its CLI) may be missing from PATH; fall back to the bundle.
-cursor_bin=cursor
-command -v cursor >/dev/null 2>&1 || cursor_bin=/Applications/Cursor.app/Contents/Resources/app/bin/code
+# Which editor `e` opens. cmux starts a Dock control with `$shell -lc`: a login
+# but non-interactive shell, so zsh reads .zshenv and not .zshrc. $VISUAL and
+# $EDITOR are therefore usually empty here, and where they are set they name a
+# terminal editor, which has nowhere to render from a detached GUI launch. Hence
+# an explicit setting, then this tool's config, then whatever is installed.
+ide_conf=${XDG_CONFIG_HOME:-$HOME/.config}/cmux-changes/config
+ide_bin=${CMUX_DOCK_IDE:-}
+[ -n "$ide_bin" ] || [ ! -r "$ide_conf" ] || ide_bin=$(sed -n 's/^ide=//p' "$ide_conf" | tail -1)
+if [ -z "$ide_bin" ]; then
+  for _c in cursor code; do
+    command -v "$_c" >/dev/null 2>&1 && { ide_bin=$_c; break; }
+  done
+fi
 
 # A Dock terminal exports its own surface, which lives in no workspace: cmux diff
 # would take it as the source surface and fail with "Source surface not found".
@@ -462,8 +472,8 @@ render() {
     else
       help=$'↑↓''  '$'⏎'' diff  o github  '$'←→'' tabs  q'
     fi
-  elif [ $cols -ge 69 ]; then
-    help=$'↑↓'' move   '$'⏎'' diff   e cursor   '$'←→'' tabs   '$'␣'' stage   x discard   q quit'
+  elif [ $cols -ge 67 ]; then
+    help=$'↑↓'' move   '$'⏎'' diff   e edit   '$'←→'' tabs   '$'␣'' stage   x discard   q quit'
   elif [ $cols -ge 43 ]; then
     help=$'↑↓''  '$'⏎'' diff  '$'←→'' tabs  '$'␣'' stage  x discard  q'
   else
@@ -546,13 +556,14 @@ open_commit_url() {
   msg="github: ${sha:0:7}"
 }
 
-# The Cursor CLI takes ~170 ms to boot Electron and returns nothing we need, so
-# it is detached instead of waited on.
-open_in_cursor() {
+# An IDE CLI takes ~170 ms to boot Electron and returns nothing we need, so it
+# is detached instead of waited on.
+open_in_ide() {
   local p=$1
+  if [ -z "$ide_bin" ]; then msg='no IDE found - set CMUX_DOCK_IDE'; return; fi
   if [ ! -e "$repo/$p" ]; then msg="${p##*/} is no longer in the worktree"; return; fi
-  ( "$cursor_bin" "$repo/$p" >/dev/null 2>&1 & )
-  msg="cursor: ${p##*/}"
+  ( "$ide_bin" "$repo/$p" >/dev/null 2>&1 & )
+  msg="$ide_bin: ${p##*/}"
 }
 
 toggle_stage() {
@@ -832,7 +843,7 @@ while :; do
     e|E)
       [ "$tab" = C ] && continue
       [ $n_rows -eq 0 ] && continue
-      [ "${row_kind[$cur]}" = file ] && open_in_cursor "${row_path[$cur]}"
+      [ "${row_kind[$cur]}" = file ] && open_in_ide "${row_path[$cur]}"
       ;;
     LEFT) tab=F ;;
     RIGHT) tab=C ;;
