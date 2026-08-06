@@ -4,26 +4,11 @@ A [cmux](https://cmux.com) Dock control that shows the git changes of the select
 workspace, IDE-sidebar style. Diff, stage, discard and open a file in your editor
 without leaving the Dock — and it follows you as you switch workspace.
 
-```
- storefront  main                                            2↓
- Changes 8   Commits 3↑
- ⌄ Staged Changes                                            3
-   route.ts  src/app/api/orders                              A
-   CartDrawer.tsx  src/components                            M
-   checkout.ts  src/lib                                      M
+![The Changes control in the cmux Dock listing staged and unstaged files, next to a file diff it opened in cmux's diff viewer](docs/cmux-changes.png)
 
- ⌄ Changes                                                   5
-   package.json                                              M
-   ProductCard.tsx  src/components                           M
-   stripe.ts  src/lib                                        D
-   globals.css  src/styles                                   M
-   PriceTag.tsx  src/components                              U
-
- ↑↓  ⏎ diff  ←→ tabs  ␣ stage  x discard  q
-```
-
-<sub>Real output, captured from the test harness in `tests/` — colour, Nerd Font
-glyphs and the selection highlight do not survive the copy to plain text.</sub>
+<sub>The control is the panel on the right — a Staged Changes section, a Changes
+section, status letters down the right edge, deletions struck through. `⏎` on
+`ProductCard.tsx` opened the diff on the left, in cmux's own viewer.</sub>
 
 ## Install
 
