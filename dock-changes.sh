@@ -101,7 +101,7 @@ icon_for() {
 }
 
 # ------------------------------------------------------- workspace tracking ---
-state=$(mktemp -d "${TMPDIR:-/tmp}/cmux-dock-changes.XXXXXX")
+state=$(mktemp -d "${TMPDIR:-/tmp}/cmux-changes.XXXXXX")
 fifo=$state/events
 target_file=$state/target
 mkfifo "$fifo"

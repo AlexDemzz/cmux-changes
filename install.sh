@@ -6,7 +6,7 @@
 
 set -eu
 
-REPO_URL=https://github.com/AlexDemzz/cmux-dock-changes.git
+REPO_URL=https://github.com/AlexDemzz/cmux-changes.git
 BIN=$HOME/.local/bin
 
 # Piped into bash, BASH_SOURCE[0] is not a file on disk. That is the whole test.
@@ -14,7 +14,7 @@ src=${BASH_SOURCE[0]:-}
 if [ -f "$src" ]; then
   root=$(cd "${src%/*}" 2>/dev/null && pwd) || root=$PWD
 else
-  root=${CMUX_CHANGES_DIR:-$HOME/.local/share/cmux-dock-changes}
+  root=${CMUX_CHANGES_DIR:-$HOME/.local/share/cmux-changes}
   if [ -d "$root/.git" ]; then
     echo "updating $root"
     git -C "$root" pull --ff-only

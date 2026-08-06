@@ -1,50 +1,41 @@
-# cmux-dock-changes
+# cmux-changes
 
 A [cmux](https://cmux.com) Dock control that shows the git changes of the selected
 workspace, IDE-sidebar style. Diff, stage, discard and open a file in your editor
 without leaving the Dock — and it follows you as you switch workspace.
 
 ```
- tracked  main                                                           2↓
- Changes 41   Commits 3↑
- ⌄ Staged Changes                                                       14
-   staged0.ts  src                                                       A
-   staged1.ts  src                                                       A
-   staged10.ts  src                                                      A
-   staged11.ts  src                                                      A
-   staged12.ts  src                                                      A
-   staged13.ts  src                                                      A
-   staged2.ts  src                                                       A
-   staged3.ts  src                                                       A
-   staged4.ts  src                                                       A
-   staged5.ts  src                                                       A
-   staged6.ts  src                                                       A
-   staged7.ts  src                                                       A
-   staged8.ts  src                                                       A
-   staged9.ts  src                                                       A
+ storefront  main                                            2↓
+ Changes 8   Commits 3↑
+ ⌄ Staged Changes                                            3
+   route.ts  src/app/api/orders                              A
+   CartDrawer.tsx  src/components                            M
+   checkout.ts  src/lib                                      M
 
- ⌄ Changes                                                              27
-   base1.txt                                                             D
-   staged0.ts  src                                                       M
-   staged1.ts  src                                                       M
-   staged10.ts  src                                                      M
- ↑↓ move   ⏎ diff   e edit   ←→ tabs   ␣ stage   x discard   q quit
+ ⌄ Changes                                                   5
+   package.json                                              M
+   ProductCard.tsx  src/components                           M
+   stripe.ts  src/lib                                        D
+   globals.css  src/styles                                   M
+   PriceTag.tsx  src/components                              U
+
+ ↑↓  ⏎ diff  ←→ tabs  ␣ stage  x discard  q
 ```
 
-<sub>Real output, captured from the test harness (`tests/`) — that is how it is
-tested, so that is what it looks like.</sub>
+<sub>Real output, captured from the test harness in `tests/` — colour, Nerd Font
+glyphs and the selection highlight do not survive the copy to plain text.</sub>
 
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AlexDemzz/cmux-dock-changes/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/AlexDemzz/cmux-changes/main/install.sh | bash
 ```
 
 Or from a clone, if you want to hack on it:
 
 ```bash
-git clone https://github.com/AlexDemzz/cmux-dock-changes.git
-cd cmux-dock-changes
+git clone https://github.com/AlexDemzz/cmux-changes.git
+cd cmux-changes
 ./install.sh
 ```
 
@@ -57,7 +48,7 @@ add to `~/.config/cmux/dock.json`. It does not edit that file for you:
     {
       "id": "changes",
       "title": "Changes",
-      "command": "$HOME/.local/share/cmux-dock-changes/dock-changes.sh",
+      "command": "$HOME/.local/share/cmux-changes/dock-changes.sh",
       "height": 500
     }
   ]
@@ -182,7 +173,7 @@ checkout.
 
 ```bash
 rm ~/.local/bin/cmux-changes
-rm -rf ~/.local/share/cmux-dock-changes ~/.config/cmux-changes
+rm -rf ~/.local/share/cmux-changes ~/.config/cmux-changes
 ```
 
 Then drop the control from `~/.config/cmux/dock.json` and reload the Dock.
