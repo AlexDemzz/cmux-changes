@@ -91,6 +91,15 @@ name a terminal editor, which has nowhere to render from a detached GUI launch.
 Set `ICONS=0` at the top of `dock-changes.sh` to replace the Nerd Font glyphs
 with a dot.
 
+## Running it outside the Dock
+
+```bash
+cmux-changes watch
+```
+
+Runs the same panel in the current terminal — handy in a cmux split, or to try
+it before registering the control.
+
 ## Updating
 
 ```bash
