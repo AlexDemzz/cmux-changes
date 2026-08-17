@@ -94,7 +94,7 @@ with a dot.
 ## Running it outside the Dock
 
 ```bash
-cmux-changes watch
+cmux-changes run
 ```
 
 Runs the same panel in the current terminal — handy in a cmux split, or to try

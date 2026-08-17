@@ -161,7 +161,7 @@ usage() {
   cat <<EOF
 usage: cmux-changes <command>
 
-  watch             run the panel here, in this terminal
+  run               run the panel here, in this terminal
   dock              register the control in $dock_json
   editor            show how the IDE for the \`e\` key resolves
   editor <command>  set it, e.g. cmux-changes editor code
@@ -175,7 +175,7 @@ EOF
 }
 
 case ${1:-help} in
-  watch) exec "$repo/dock-changes.sh" ;;
+  run) exec "$repo/dock-changes.sh" ;;
   dock) dock_edit add ;;
   editor) shift; if [ $# -gt 0 ]; then set_editor "$1"; else show_editor; fi ;;
   update) update ;;
