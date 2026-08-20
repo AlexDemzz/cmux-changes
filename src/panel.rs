@@ -1,6 +1,6 @@
 // The Dock panel: an IDE-style list of staged / unstaged changes for the git
-// worktree of the selected workspace. A faithful port of dock-changes.sh —
-// same layout, same escape sequences, same keys.
+// worktree of the selected workspace. A faithful port of the original bash
+// dock-changes.sh — same layout, same escape sequences, same keys.
 
 use std::collections::HashSet;
 use std::io::{BufRead, BufReader, IsTerminal, Write};
@@ -14,277 +14,12 @@ use crossterm::event::{
 };
 use crossterm::terminal;
 
-const ICONS: bool = true;
+use crate::config;
+use crate::git::{git_ok, git_out, selected_target};
+use crate::theme::*;
+
 const DBL_MS: u128 = 400; // double-click window, matching macOS' default
 
-// ---------------------------------------------------------------- theme -------
-const RS: &str = "\x1b[0m";
-const BOLD: &str = "\x1b[1m";
-const NOBOLD: &str = "\x1b[22m";
-const UL: &str = "\x1b[4m";
-const NOUL: &str = "\x1b[24m";
-const STRIKE: &str = "\x1b[9m";
-const NOSTRIKE: &str = "\x1b[29m";
-const DEFBG: &str = "\x1b[49m";
-const C_DIM: &str = "\x1b[38;2;124;131;138m";
-const C_NAME: &str = "\x1b[38;2;204;204;204m";
-const C_SEL: &str = "\x1b[48;2;38;79;120m";
-const C_AHEAD: &str = "\x1b[38;2;115;201;145m";
-const C_BADGE: &str = "\x1b[48;2;165;201;216m\x1b[38;2;18;22;28m";
-
-fn code_color(code: char) -> &'static str {
-    match code {
-        'M' => "\x1b[38;2;226;192;141m",
-        'A' | 'U' => "\x1b[38;2;115;201;145m",
-        'D' => "\x1b[38;2;241;76;76m",
-        'R' => "\x1b[38;2;79;193;255m",
-        'C' => "\x1b[38;2;228;103;107m",
-        _ => C_DIM,
-    }
-}
-
-fn icon_for(name: &str) -> char {
-    if !ICONS {
-        return '·';
-    }
-    let e = |s: &str| name.ends_with(s);
-    if e(".tsx") || e(".jsx") {
-        '\u{e7ba}'
-    } else if e(".ts") || e(".mts") || e(".cts") {
-        '\u{e628}'
-    } else if e(".js") || e(".mjs") || e(".cjs") {
-        '\u{e781}'
-    } else if e(".json") || e(".jsonc") || e(".jbuilder") {
-        '\u{e60b}'
-    } else if e(".md") || e(".mdx") || e(".markdown") {
-        '\u{e73e}'
-    } else if e(".rb") || e(".gemspec") || name == "Gemfile" || name == "Rakefile" {
-        '\u{e739}'
-    } else if name == "Dockerfile"
-        || name.starts_with("Dockerfile.")
-        || e(".dockerfile")
-        || (name.starts_with("docker-compose") && e(".yml"))
-    {
-        '\u{e650}'
-    } else if e(".sh") || e(".bash") || e(".zsh") {
-        '\u{e795}'
-    } else if e(".css") || e(".scss") || e(".sass") || e(".less") {
-        '\u{e749}'
-    } else if e(".html") || e(".erb") || e(".haml") {
-        '\u{e736}'
-    } else if e(".py") {
-        '\u{e73c}'
-    } else if e(".yml") || e(".yaml") {
-        '\u{e615}'
-    } else if e(".go") {
-        '\u{e627}'
-    } else if e(".rs") {
-        '\u{e7a8}'
-    } else if e(".swift") {
-        '\u{e755}'
-    } else if e(".sql") {
-        '\u{e706}'
-    } else if name.starts_with(".git") {
-        '\u{e702}'
-    } else if e(".png") || e(".jpg") || e(".jpeg") || e(".gif") || e(".svg") || e(".webp") || e(".ico") {
-        '\u{f03e}'
-    } else if e(".lock") || e("-lock.json") || e(".lockb") {
-        '\u{f023}'
-    } else {
-        '\u{ea7b}'
-    }
-}
-
-// ------------------------------------------------------------- small utils ----
-// Lengths and truncation count characters, like bash's ${#s} under a UTF-8 LANG.
-fn len(s: &str) -> usize {
-    s.chars().count()
-}
-
-fn clip(s: &str, n: usize) -> String {
-    if len(s) <= n {
-        s.to_string()
-    } else if n <= 1 {
-        "…".to_string()
-    } else {
-        let mut out: String = s.chars().take(n - 1).collect();
-        out.push('…');
-        out
-    }
-}
-
-fn pad(n: isize) -> String {
-    if n > 0 {
-        " ".repeat(n as usize)
-    } else {
-        String::new()
-    }
-}
-
-fn basename(p: &str) -> &str {
-    p.rsplit('/').next().unwrap_or(p)
-}
-
-// "2 hours ago" is too wide for a Dock column; %ar is compacted to "2h ago".
-fn short_date(ar: &str) -> String {
-    let n = ar.split(' ').next().unwrap_or("");
-    for (word, suffix) in [
-        ("second", "now"),
-        ("minute", "m"),
-        ("hour", "h"),
-        ("day", "d"),
-        ("week", "w"),
-        ("month", "mo"),
-        ("year", "y"),
-    ] {
-        if ar.ends_with(&format!(" {}s ago", word)) || ar.ends_with(&format!(" {} ago", word)) {
-            if suffix == "now" {
-                return "now".to_string();
-            }
-            return format!("{}{} ago", n, suffix);
-        }
-    }
-    ar.to_string()
-}
-
-// Author initials, coloured from the name — GitLens' own fallback when it has
-// no avatar, and the only version of that idea that costs no network and no cache.
-fn who_of(name: &str) -> (String, &'static str) {
-    let first = name.split(' ').next().unwrap_or("");
-    let last = name.rsplit(' ').next().unwrap_or("");
-    let mut who: String = first.chars().take(1).chain(last.chars().take(1)).collect();
-    if who.is_empty() {
-        who = "??".to_string();
-    }
-    if len(&who) == 1 {
-        who.push(' ');
-    }
-    let mut chars = name.chars();
-    let c1 = chars.next().map(|c| c as u32).unwrap_or(0);
-    let c2 = chars.next().map(|c| c as u32).unwrap_or(0);
-    let color = match (c1 + c2) % 6 {
-        0 => "\x1b[38;2;137;180;250m",
-        1 => "\x1b[38;2;203;166;247m",
-        2 => "\x1b[38;2;249;226;175m",
-        3 => "\x1b[38;2;166;227;161m",
-        4 => "\x1b[38;2;245;194;231m",
-        _ => "\x1b[38;2;148;226;213m",
-    };
-    (who, color)
-}
-
-fn which(cmd: &str) -> bool {
-    std::env::var_os("PATH")
-        .map(|paths| {
-            std::env::split_paths(&paths).any(|dir| {
-                let p = dir.join(cmd);
-                p.is_file()
-                    && std::fs::metadata(&p)
-                        .map(|m| std::os::unix::fs::MetadataExt::mode(&m) & 0o111 != 0)
-                        .unwrap_or(false)
-            })
-        })
-        .unwrap_or(false)
-}
-
-// Which editor `e` opens. cmux starts a Dock control with `$shell -lc`: a login
-// but non-interactive shell, so $VISUAL and $EDITOR are usually empty here, and
-// where they are set they name a terminal editor, which has nowhere to render
-// from a detached GUI launch. Hence an explicit setting, then this tool's
-// config, then whatever is installed.
-pub fn resolve_ide() -> Option<String> {
-    if let Ok(v) = std::env::var("CMUX_DOCK_IDE") {
-        if !v.is_empty() {
-            return Some(v);
-        }
-    }
-    if let Some(v) = config_ide() {
-        if !v.is_empty() {
-            return Some(v);
-        }
-    }
-    ["cursor", "code"]
-        .iter()
-        .find(|c| which(c))
-        .map(|c| c.to_string())
-}
-
-pub fn config_path() -> std::path::PathBuf {
-    let base = std::env::var("XDG_CONFIG_HOME")
-        .ok()
-        .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| format!("{}/.config", std::env::var("HOME").unwrap_or_default()));
-    Path::new(&base).join("cmux-changes/config")
-}
-
-pub fn config_ide() -> Option<String> {
-    let text = std::fs::read_to_string(config_path()).ok()?;
-    text.lines()
-        .filter_map(|l| l.strip_prefix("ide="))
-        .last()
-        .map(|s| s.to_string())
-}
-
-// ------------------------------------------------------------------ git -------
-fn git_out(repo: &str, args: &[&str]) -> Option<String> {
-    let out = Command::new("git").arg("-C").arg(repo).args(args).output().ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    Some(String::from_utf8_lossy(&out.stdout).into_owned())
-}
-
-fn git_ok(repo: &str, args: &[&str]) -> bool {
-    Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(args)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false)
-}
-
-fn git_toplevel(dir: &str) -> Option<String> {
-    git_out(dir, &["rev-parse", "--show-toplevel"]).map(|s| s.trim_end().to_string())
-}
-
-// ------------------------------------------------------- workspace tracking ---
-// "<workspace-ref>\t<worktree-root>" of the selected workspace. `cmux identify`
-// reports no window for a Dock terminal, so this resolves against the focused
-// window: with several cmux windows open, the Dock follows the one you work in.
-fn selected_target(cmux_bin: &str, start_dir: &str) -> String {
-    if let Ok(out) = Command::new(cmux_bin)
-        .args(["workspace", "list", "--json"])
-        .stderr(Stdio::null())
-        .output()
-    {
-        if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
-            if let Some(ws) = v.get("workspaces").and_then(|w| w.as_array()) {
-                if let Some(w) = ws
-                    .iter()
-                    .find(|w| w.get("selected").and_then(|s| s.as_bool()) == Some(true))
-                {
-                    let r = w.get("ref").and_then(|x| x.as_str()).unwrap_or("");
-                    let d = w
-                        .get("current_directory")
-                        .and_then(|x| x.as_str())
-                        .unwrap_or("");
-                    let top = git_toplevel(d).unwrap_or_else(|| d.to_string());
-                    return format!("{}\t{}", r, top);
-                }
-            }
-        }
-    }
-    // Outside cmux: fall back to the directory the panel was started in.
-    match git_toplevel(start_dir) {
-        Some(top) => format!("\t{}", top),
-        None => String::new(),
-    }
-}
-
-// ------------------------------------------------------------------ state -----
 #[derive(Clone, Copy, PartialEq)]
 enum RowKind {
     Head,
@@ -318,6 +53,7 @@ enum Tab {
 struct App {
     cmux_bin: String,
     ide_bin: Option<String>,
+    icons: bool,
     ws_ref: String,
     repo: String,
     branch: String,
@@ -532,7 +268,7 @@ impl App {
         };
         let st = if code == 'D' { STRIKE } else { "" };
         let ccol = code_color(code);
-        let icon = icon_for(&name);
+        let icon = icon_for(&name, self.icons);
         let bg = if sel { C_SEL } else { "" };
         let mut line = format!("{bg}  {icon} {st}{C_NAME}{name}");
         if !dir.is_empty() {
@@ -1048,8 +784,10 @@ pub fn run() -> std::io::Result<()> {
     for var in ["CMUX_SURFACE_ID", "CMUX_WORKSPACE_ID", "CMUX_TAB_ID", "CMUX_PANEL_ID"] {
         std::env::remove_var(var);
     }
-    let cmux_bin =
-        std::env::var("CMUX_BUNDLED_CLI_PATH").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| "cmux".to_string());
+    let cmux_bin = std::env::var("CMUX_BUNDLED_CLI_PATH")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| "cmux".to_string());
     let start_dir = std::env::current_dir()
         .map(|d| d.to_string_lossy().into_owned())
         .unwrap_or_else(|_| ".".to_string());
@@ -1094,7 +832,8 @@ pub fn run() -> std::io::Result<()> {
 
     let mut app = App {
         cmux_bin: cmux_bin.clone(),
-        ide_bin: resolve_ide(),
+        ide_bin: config::resolve_ide(),
+        icons: config::config_icons(),
         ws_ref: String::new(),
         repo: String::new(),
         branch: "-".to_string(),
@@ -1153,8 +892,9 @@ pub fn run() -> std::io::Result<()> {
 
             if app.repo.is_empty() || !git_ok(&app.repo, &["rev-parse", "--git-dir"]) {
                 let mut stdout = std::io::stdout().lock();
-                let _ = stdout
-                    .write_all(format!("\x1b[2J\x1b[1;1H  {C_DIM}Waiting for a git worktree{RS}").as_bytes());
+                let _ = stdout.write_all(
+                    format!("\x1b[2J\x1b[1;1H  {C_DIM}Waiting for a git worktree{RS}").as_bytes(),
+                );
                 let _ = stdout.flush();
                 drop(stdout);
                 match event::poll(Duration::from_secs(1)) {

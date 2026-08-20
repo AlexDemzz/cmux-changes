@@ -3,7 +3,7 @@
     {
       "id": "changes",
       "title": "Changes",
-      "command": "$HOME/.local/share/cmux-changes/dock-changes.sh",
+      "command": "$HOME/.local/share/cmux-changes/scripts/cmux-changes.sh run",
       "height": 500,
       "env": {
         "CMUX_DOCK_IDE": "code"

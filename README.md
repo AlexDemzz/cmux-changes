@@ -17,9 +17,14 @@ curl -fsSL https://raw.githubusercontent.com/AlexDemzz/cmux-changes/main/install
 cmux-changes dock
 ```
 
-The first line puts `cmux-changes` on your PATH. The second adds the control to
-`~/.config/cmux/dock.json`, backing that file up first and leaving your other
+The first line builds the panel and puts `cmux-changes` on your PATH — it needs
+the Rust toolchain ([rustup.rs](https://rustup.rs)). The second adds the control
+to `~/.config/cmux/dock.json`, backing that file up first and leaving your other
 controls alone. Run it again after moving things and it just repoints itself.
+
+What lands on your PATH is a launcher, not the binary: it rebuilds the panel
+when the source changed (a no-op ~0.3 s otherwise), so a plain `git pull` is a
+complete update.
 
 Prefer to edit `dock.json` yourself? The control is:
 
@@ -29,7 +34,7 @@ Prefer to edit `dock.json` yourself? The control is:
     {
       "id": "changes",
       "title": "Changes",
-      "command": "$HOME/.local/share/cmux-changes/dock-changes.sh",
+      "command": "$HOME/.local/share/cmux-changes/scripts/cmux-changes.sh run",
       "height": 500
     }
   ]
@@ -88,8 +93,8 @@ A Dock control also takes its own `env` map, if you would rather keep it in
 `.zshrc`, and those variables are usually empty there. Where they are set they
 name a terminal editor, which has nowhere to render from a detached GUI launch.
 
-Set `ICONS=0` at the top of `dock-changes.sh` to replace the Nerd Font glyphs
-with a dot.
+Set `icons=0` in `~/.config/cmux-changes/config` to replace the Nerd Font
+glyphs with a dot.
 
 ## Running it outside the Dock
 
@@ -107,8 +112,8 @@ cmux-changes update
 ```
 
 Pulls the latest version in place. If you have edited the files yourself it stops
-and says so, rather than stashing your work behind your back. Reload the Dock
-afterwards.
+and says so, rather than stashing your work behind your back. The launcher
+rebuilds the panel on its next start; reload the Dock to restart it now.
 
 ## How it works
 
@@ -124,13 +129,15 @@ afterwards.
 - The help bar picks a variant from hand-measured width thresholds. **Change the
   length of a help string and you have to re-measure**, or it silently clips to
   `…`. `tests/t4_widths.py` is what catches that.
-- The double-click clock is a `perl -MTime::HiRes` fork (~11 ms). macOS ships bash
-  3.2, which has no `$EPOCHREALTIME` and no fractional `read -t`, and BSD `date`
-  has no `%N`.
+- The panel is Rust ([crossterm](https://crates.io/crates/crossterm) for raw mode
+  and input events, the escape sequences written by hand). It started life as a
+  bash script; the pty test suite is what pinned the rewrite to the exact same
+  rendering.
 
 ## Tests
 
-A pty harness that drives the real script and asserts on the rendered screen —
+A pty harness that drives the real panel (through its launcher) and asserts on
+the rendered screen —
 `fake-cmux` logs every CLI call, so "did it open a diff" is measured, not assumed.
 
 ```bash
@@ -153,9 +160,9 @@ Pass a path as `argv[1]` to run any of them against a copy elsewhere on disk.
 ## Requirements
 
 - cmux
-- bash 3.2 or newer — macOS' `/bin/bash` is enough
-- git, perl
-- python3, for the tests and for the installer's `dock.json` edit
+- the Rust toolchain — `cargo` on PATH ([rustup.rs](https://rustup.rs))
+- git
+- python3, for the tests
 - a Nerd Font, for the file-type glyphs
 
 ## Uninstall

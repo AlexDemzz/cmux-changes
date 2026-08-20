@@ -1,12 +1,23 @@
 #!/usr/bin/env python3
-"""Drives dock-changes.sh inside a real pty and snapshots the rendered screen."""
-import codecs, fcntl, os, pty, re, select, signal, struct, sys, termios, time
+"""Drives the panel inside a real pty and snapshots the rendered screen."""
+import codecs, fcntl, os, pty, re, select, signal, struct, subprocess, sys, termios, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# The script under test is the one in this checkout; argv[1] overrides it so the
-# harness can also be pointed at a deployed copy.
-SCRIPT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(HERE), "dock-changes.sh")
+# The launcher under test is the one in this checkout; argv[1] overrides it so
+# the harness can also be pointed at a deployed copy.
+SCRIPT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+    os.path.dirname(HERE), "scripts", "cmux-changes.sh")
 FAKE_CMUX = os.path.join(HERE, "fake-cmux")
+
+# Build once, up front: a cold compile inside the pty would outlive pump()'s
+# window and leave every snapshot blank, and cargo chatter would corrupt the
+# emulated screen. After this, the launcher's own build pass is a warm no-op.
+if SCRIPT.endswith(os.path.join("scripts", "cmux-changes.sh")):
+    subprocess.run(
+        ["cargo", "build", "--quiet", "--release",
+         "--manifest-path", os.path.join(os.path.dirname(HERE), "Cargo.toml"),
+         "--target-dir", os.path.join(os.path.dirname(HERE), "target")],
+        check=True)
 CMUX_LOG = os.path.join(HERE, "cmux.log")
 
 
@@ -124,7 +135,10 @@ class Dock:
             env["CMUX_BUNDLED_CLI_PATH"] = FAKE_CMUX
             env["CMUX_LOG"] = CMUX_LOG
             env["LANG"] = "en_US.UTF-8"
-            os.execve("/bin/bash", ["bash", SCRIPT], env)
+            # Never the developer's real config: icons= and ide= would make the
+            # snapshots differ machine to machine.
+            env["XDG_CONFIG_HOME"] = os.path.join(HERE, "xdg-fixture")
+            os.execve("/bin/bash", ["bash", SCRIPT, "run"], env)
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
         self.decoder = codecs.getincrementaldecoder("utf-8")("replace")
         self.pump(0.9)

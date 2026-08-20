@@ -2,3 +2,4 @@
 tests/repos/
 tests/cmux.log
 __pycache__/
+target/
