@@ -1,0 +1,13 @@
+[package]
+name = "cmux-changes"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "cmux Dock control: IDE-style list of the selected workspace's git changes"
+
+[dependencies]
+crossterm = "0.28"
+serde_json = "1"
+
+[profile.release]
+strip = true
